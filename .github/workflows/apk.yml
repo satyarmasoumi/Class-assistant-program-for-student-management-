@@ -1,0 +1,22 @@
+name: APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -oq class-yar-apk.zip && cp -r class-yar-apk/. .
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7
+      - run: npx cap add android
+      - run: |
+          M=android/app/src/main
+          sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/><application|' $M/AndroidManifest.xml
+          rm -rf $M/res/mipmap-anydpi-v26
+          for i in $M/res/mipmap-*/ic_launcher*.png; do cp www/icon-512.png "$i"; done
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: classyar-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
